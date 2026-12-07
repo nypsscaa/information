@@ -7,6 +7,8 @@
 | `/textbook/` | 教科書選用系統 |
 | `/curriculum/` | 校訂課程手冊（PDF 線上翻頁） |
 | `/exam/` | 定期評量：審題分配表、期中／期末監考表 |
+| `/points/` | 龍鳳達人點數：老師加扣點（老師共用密碼）、教務組後台 |
+| `/points/q.html?k=…` | 學生個人點數查詢（每人專屬亂碼連結） |
 
 資料庫：Firebase 專案 `textbook-cf439`（Firestore）。
 課表資料在 `tt_days`、`tt_meta`；教科書資料在 `artifacts/...`，互不影響。
@@ -29,3 +31,9 @@ Firebase 主控台 → Firestore Database → 規則 → 發布，才會生效�
 
 ## 定期評量頁
 審題分配表與監考表的資料寫在 `exam/index.html` 最上方（REVIEW、EXAMS），每學期更新一次。
+
+## 龍鳳達人點數
+- 老師登入帳號：Firebase Authentication 的 `teacher@textbook-cf439.web.app`（密碼為老師共用密碼）。教務組後台帳號也能登入，並多一個「後台」分頁。
+- 資料：`lp_students`（學生與紀錄）、`lp_pub`（學生查詢頁用的副本，只能用亂碼讀單筆）、`lp_meta`（設定）。
+- 學生姓名與點數只存在 Firebase，不放在這個公開的程式碼庫裡。
+- 2026/8/1 以前的舊紀錄每位學生合併為一筆「115/7/31 前累計」，之後逐筆保留；原始 Google 試算表保留作為備查。
