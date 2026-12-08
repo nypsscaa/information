@@ -117,7 +117,7 @@ const S = {
   user: null, isAdmin: false, ready: false,
   students: {}, meta: structuredClone(DEFAULT_META),
   tab: "add", sel: new Set(), reason: DAILY, other: "", pts: 1, who: "",
-  recent: [], msg: null, viewSid: "", importPreview: null, showAll: false
+  recent: [], msg: null, viewSid: "", importPreview: null, exPreview: null, showAll: false
 };
 try{ S.who = localStorage.getItem("tt-who") || ""; }catch(_){}
 let fb;
@@ -243,6 +243,10 @@ function adminView(){
     <p class="hint">選取資料夾裡所有「學號 姓名-…(回覆).xlsx」，以及「學生個人獎懲查詢QR Code.xlsx」（名單，可讓沒有紀錄的新生一起建立）。${CUTOFF.replace(/-/g,"/")} 以前的紀錄會合併成一筆累計，之後的逐筆保留。同一位學生重新匯入會覆蓋舊的資料。</p>
     <input type="file" id="xlsxIn" multiple accept=".xlsx">
     <div id="impOut">${S.importPreview ? importPreviewHTML() : ""}</div></div>`;
+  h += `<div class="card"><h2>匯入兌換／結算表（批次扣點）</h2>
+    <p class="hint">例如「114-2龍鳳兌換總表.xlsx」：表格要有「姓名」和「兌換總點數」兩欄。系統會依姓名找到學生，為每人新增一筆扣點紀錄；畢業或找不到的學生會略過。</p>
+    <input type="file" id="exIn" accept=".xlsx">
+    <div id="exOut">${S.exPreview ? exPreviewHTML() : ""}</div></div>`;
   h += `<div class="card"><h2>學生名單</h2><div class="row"><label><input type="checkbox" id="showAll" ${S.showAll?"checked":""}> 顯示畢業／停用學生</label></div>
     <div class="scroll"><table class="list"><thead><tr><th>學號</th><th>姓名</th><th>年級</th><th>總積分</th><th>查詢連結</th><th></th></tr></thead><tbody>${Object.values(S.students).sort((a,b)=>String(a.sid).localeCompare(String(b.sid))).filter(st => S.showAll || st.active!==false).map(st =>
     `<tr><td>${esc(st.sid)}</td><td>${esc(st.name)}</td><td>${CN[gradeOf(st)]||gradeOf(st)}</td><td class="num">${totalOf(st)}</td><td><a href="${esc(qURL(st.token))}" target="_blank">開啟</a></td>
@@ -273,24 +277,41 @@ async function readXlsx(files){
   if (!window.XLSX) await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
   const out = {}, problems = [];
   for (const f of files){
-    const wb = XLSX.read(await f.arrayBuffer(), {type:"array", cellDates:true});
+    const wb = XLSX.read(await f.arrayBuffer(), {type:"array", cellDates:true, cellNF:true});
     const m = f.name.match(/^(\d{6})\s*(.+?)-/);
     if (m){
       const [_, sid, name] = m;
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:true});
-      let carry = 0, n = 0; const log = [];
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true});
+      // 讀出每列：手打「12/5」這種沒有年份的日期，試算表會自動補成輸入當年，跨年時會補錯
+      const recs = [];
       rows.slice(1).forEach((r,i) => {
         if (!r || r.every(v => v==null || v==="")) return;
+        const cell = ws["A"+(i+2)];
+        const noYear = !!cell && cell.t==="d" && cell.z && !/y/i.test(cell.z);
         const ts = toISO(r[0]), p = Number(r[2]);
         if (!ts || !isFinite(p)){ problems.push(`${sid} 第 ${i+2} 列無法讀取`); return; }
-        n++;
-        if (ts < CUTOFF) carry += p; else log.push({id: rid(8), ts, r: String(r[1]??"").trim(), p, t: String(r[3]??"").trim()});
+        recs.push({ts, raw: ts, noYear, row:i+2, r: String(r[1]??"").trim(), p, t: String(r[3]??"").trim()});
       });
+      // 沒有年份的那些列彼此應照時間排列；比下一筆晚 120 天以上的，代表年份被補錯，往前推一年
+      let nxt = null, fixed = 0;
+      for (let i = recs.length-1; i >= 0; i--){
+        const x = recs[i]; if (!x.noYear) continue;
+        let ts = x.ts;
+        while (nxt && (new Date(ts) - new Date(nxt))/864e5 > 120) ts = (+ts.slice(0,4)-1) + ts.slice(4);
+        if (ts !== x.ts){ x.ts = ts; fixed++; }
+        nxt = ts;
+      }
+      if (fixed) problems.push(`${sid} ${name}：${fixed} 筆手打日期的年份被試算表補錯，已自動改回前一年`);
+      let carry = 0, n = 0; const log = [];
+      recs.forEach(x => { n++; if (x.ts < CUTOFF) carry += x.p; else log.push({id: rid(8), ts: x.ts, r: x.r, p: x.p, t: x.t}); });
       // 試算表「點數查詢」上的目前總積分（核對用）
       let sheetTotal = null;
       const q = wb.Sheets[wb.SheetNames[1]];
       if (q) XLSX.utils.sheet_to_json(q, {header:1, raw:true}).forEach(r => { if (r && r[0]==="目前總積分") sheetTotal = Number(r[1]); });
-      out[sid] = {sid, name, carry, log, n, sheetTotal};
+      // 用來辨認「這份 Excel 裡本來就有的紀錄」（含年份修正前的寫法），重新匯入時只替換這些
+      const keys = new Set(); recs.forEach(x => { keys.add(ekey(x.ts,x.r,x.p,x.t)); keys.add(ekey(x.raw,x.r,x.p,x.t)); });
+      out[sid] = {sid, name, carry, log, n, sheetTotal, keys};
     } else {
       // 名單檔：學號、姓名
       XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:true}).forEach(r => {
@@ -301,14 +322,18 @@ async function readXlsx(files){
   }
   return {students: out, problems};
 }
+const ekey = (ts,r,p,t) => `${ts}|${r}|${p}|${t}`;
+/* 重新匯入時要保留的：系統裡新增、不在這份 Excel 裡的紀錄 */
+const keptOf = s => (S.students[s.sid]?.log || []).filter(e => !(s.keys && s.keys.has(ekey(e.ts,e.r,e.p,e.t))));
 function importPreviewHTML(){
   const P = S.importPreview; const list = Object.values(P.students).sort((a,b) => a.sid.localeCompare(b.sid));
   const bad = list.filter(s => s.sheetTotal!=null && s.sheetTotal !== s.carry + sum(s.log));
   return `<div class="notice ${bad.length?"err":"ok"}">讀到 ${list.length} 位學生${bad.length?`，其中 ${bad.length} 位總分和試算表不一致，請檢查`:"，總分全部和試算表一致"}。</div>
     ${P.problems.length?`<div class="notice warn">${P.problems.map(esc).join("<br>")}</div>`:""}
-    <div class="scroll"><table class="list"><thead><tr><th>學號</th><th>姓名</th><th>紀錄筆數</th><th>8/1 前累計</th><th>8/1 後筆數</th><th>總積分</th><th>試算表</th></tr></thead><tbody>${list.map(s => {
-      const t = s.carry + sum(s.log);
-      return `<tr><td>${s.sid}</td><td>${esc(s.name)}${s.rosterOnly?' <span class="hint">（新生）</span>':""}${S.students[s.sid]?' <span class="hint">（覆蓋）</span>':""}</td><td class="num">${s.n}</td><td class="num">${s.carry}</td><td class="num">${s.log.length}</td><td class="num"><b>${t}</b></td><td class="num">${s.sheetTotal==null?"—":s.sheetTotal===t?"✓ "+s.sheetTotal:`<span class="p minus">${s.sheetTotal}</span>`}</td></tr>`; }).join("")}</tbody></table></div>
+    <div class="scroll"><table class="list"><thead><tr><th>學號</th><th>姓名</th><th>紀錄筆數</th><th>8/1 前累計</th><th>8/1 後筆數</th><th>保留系統內新增</th><th>匯入後總積分</th><th>試算表</th></tr></thead><tbody>${list.map(s => {
+      const t = s.carry + sum(s.log); const kept = s.rosterOnly ? [] : keptOf(s);
+      return `<tr><td>${s.sid}</td><td>${esc(s.name)}${s.rosterOnly?(S.students[s.sid]?' <span class="hint">（名單，已存在不變）</span>':' <span class="hint">（新生）</span>'):S.students[s.sid]?' <span class="hint">（更新）</span>':""}</td><td class="num">${s.n}</td><td class="num">${s.carry}</td><td class="num">${s.log.length}</td><td class="num">${kept.length?`${kept.length} 筆（${sum(kept)>0?"+":""}${sum(kept)}）`:""}</td><td class="num"><b>${t + sum(kept)}</b></td><td class="num">${s.sheetTotal==null?"—":s.sheetTotal===t?"✓ "+s.sheetTotal:`<span class="p minus">${s.sheetTotal}</span>`}</td></tr>`; }).join("")}</tbody></table></div>
+    <p class="hint">「試算表」欄比對的是 Excel 本身的總分；在系統裡新增的紀錄（例如兌換扣點、老師在網站上加的分）會保留，不會被覆蓋。</p>
     <div class="row" style="margin-top:10px"><button class="btn pri" data-act="doimport">寫入資料庫</button><button class="btn" data-act="cancelimport">取消</button></div>`;
 }
 async function doImport(){
@@ -316,12 +341,60 @@ async function doImport(){
   for (const s of list){
     const old = S.students[s.sid];
     const st = {sid: s.sid, name: s.name, active: old?.active ?? true, token: old?.token || rid(16),
-      carry: s.carry, carryNote: `${CUTOFF.slice(0,4)-1911}/7/31 前累計（${s.n - s.log.length} 筆）`, log: s.log, importedAt: nowISO()};
+      carry: s.carry, carryNote: `${CUTOFF.slice(0,4)-1911}/7/31 前累計（${s.n - s.log.length} 筆）`, log: [...s.log, ...keptOf(s)], importedAt: nowISO()};
     if (s.rosterOnly && old) continue;              // 名單上已存在的學生不動
     if (s.rosterOnly){ st.carry = 0; st.carryNote = ""; }
     await saveStudent(st);
   }
   S.importPreview = null; S.msg = {k:"ok", t:`已匯入 ${list.length} 位學生。`};
+}
+
+/* ---- 兌換／結算表 ---- */
+async function readExchange(file){
+  if (!window.XLSX) await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
+  const wb = XLSX.read(await file.arrayBuffer(), {type:"array"});
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:true});
+  const hi = rows.findIndex(r => r && r.some(v => String(v??"").trim()==="姓名"));
+  if (hi<0) throw new Error("找不到「姓名」欄");
+  const H = Array.from(rows[hi], v => String(v ?? "").trim());   // 表頭可能有空白格
+  const cName = H.indexOf("姓名"), cAmt = H.findIndex(v => v.includes("兌換總點數") || v.includes("總點數"));
+  if (cAmt<0) throw new Error("找不到「兌換總點數」欄");
+  const title = String(rows.slice(0,hi).flat().find(v => v) ?? file.name);
+  const sem = (title.match(/\d{3}-\d/) || file.name.match(/\d{3}-\d/) || [""])[0];
+  const byName = {}; Object.values(S.students).forEach(st => byName[st.name] = st);
+  const items = [];
+  rows.slice(hi+1).forEach(r => {
+    const name = String(r?.[cName]??"").trim(); if (!name) return;
+    const amt = Number(r[cAmt]); const st = byName[name];
+    items.push({name, amt: isFinite(amt) ? amt : 0, sid: st?.sid || null});
+  });
+  // 114-2 這種上學期的表，日期預設放在 115/7/31（舊紀錄累計之前）；否則預設今天
+  // 學年結束在 8/1 之前（例如 114-1、114-2）→ 放在 115/7/31；本學年（115-1 起）→ 今天
+  const date = sem && (+sem.slice(0,3) + 1912) <= +CUTOFF.slice(0,4) ? `${CUTOFF.slice(0,4)}-07-31` : nowISO().slice(0,10);
+  return {items, reason: `點數兌換（${sem ? sem+" " : ""}期末兌換）`, date};
+}
+const exDone = (st, reason) => (st?.log||[]).some(e => e.r===reason);
+function exPreviewHTML(){
+  const P = S.exPreview;
+  const rowsH = P.items.map(x => {
+    const st = x.sid && S.students[x.sid]; const cur = st ? totalOf(st) : null;
+    const status = !st ? "略過（找不到／已畢業）" : !x.amt ? "略過（沒有兌換）" : exDone(st, P.reason) ? "略過（已登錄過）" : "扣點";
+    return `<tr><td>${esc(x.name)}</td><td class="num">${x.amt}</td><td class="num">${cur ?? "—"}</td><td class="num">${status==="扣點" ? `<b>${cur - x.amt}</b>` : ""}</td><td class="${status==="扣點"?"":"hint"}">${status}</td></tr>`; }).join("");
+  const n = P.items.filter(x => x.sid && x.amt && !exDone(S.students[x.sid], P.reason)).length;
+  return `<div class="row" style="margin:10px 0"><label>原因 <input type="text" id="exReason" value="${esc(P.reason)}" style="width:260px"></label><label>日期 <input type="date" id="exDate" value="${P.date}"></label></div>
+    <div class="scroll"><table class="list"><thead><tr><th>姓名</th><th>兌換點數</th><th>目前總積分</th><th>扣點後</th><th>處理</th></tr></thead><tbody>${rowsH}</tbody></table></div>
+    <div class="row" style="margin-top:10px"><button class="btn pri" data-act="doex" ${n?"":"disabled"}>為 ${n} 位學生扣點</button><button class="btn" data-act="cancelex">取消</button></div>`;
+}
+async function doExchange(){
+  const P = S.exPreview; P.reason = $("#exReason").value.trim() || P.reason; P.date = $("#exDate").value || P.date;
+  const ts = `${P.date}T23:59:00`;
+  let n = 0;
+  for (const x of P.items){
+    const st = x.sid && S.students[x.sid];
+    if (!st || !x.amt || exDone(st, P.reason)) continue;
+    await addEntries([st.sid], {ts, r: P.reason, p: -Math.abs(x.amt), t: "教務組"}); n++;
+  }
+  S.exPreview = null; S.msg = {k:"ok", t:`已為 ${n} 位學生登錄「${P.reason}」。`};
 }
 
 /* ---- QR Code 與匯出 ---- */
@@ -400,6 +473,8 @@ document.addEventListener("click", async e => {
         if (en && confirm(`確定刪除 ${st.name} 這筆紀錄？\n${fmtTs(en.ts)} ${en.r} ${en.p}`)) await removeEntry(st.sid, en); break; }
       case "doimport": btn.disabled = true; await doImport(); render(); break;
       case "cancelimport": S.importPreview = null; render(); break;
+      case "doex": btn.disabled = true; await doExchange(); render(); break;
+      case "cancelex": S.exPreview = null; render(); break;
       case "toggleactive": { const st = structuredClone(S.students[btn.dataset.sid]); st.active = st.active===false; await saveStudent(st); break; }
       case "addstudent": { const sid = $("#newSid").value.trim(), name = $("#newName").value.trim();
         if (!/^\d{6}$/.test(sid) || !name){ alert("請輸入 6 碼學號和姓名"); return; }
@@ -427,6 +502,9 @@ document.addEventListener("change", async e => {
   else if (t.id==="otherTxt"){ S.other = t.value; }
   else if (t.id==="viewSel"){ S.viewSid = t.value; render(); }
   else if (t.id==="showAll"){ S.showAll = t.checked; render(); }
+  else if (t.id==="exIn"){ try{ S.exPreview = await readExchange(t.files[0]); }catch(err){ alert(err.message); } render(); }
+  else if (t.id==="exReason" && S.exPreview){ S.exPreview.reason = t.value.trim() || S.exPreview.reason; render(); }
+  else if (t.id==="exDate" && S.exPreview){ S.exPreview.date = t.value; }
   else if (t.id==="xlsxIn"){ $("#impOut").innerHTML = `<p class="hint">讀取中…</p>`; try{ S.importPreview = await readXlsx([...t.files]); }catch(err){ alert(err.message); } render(); }
 });
 render();
