@@ -28,8 +28,16 @@ service cloud.firestore {
     }
 
     // ── 龍鳳達人點數：只有老師（共用密碼）與教務組可讀寫
+    // 老師只能「新增」紀錄（log 只能變長、舊的一筆都不能少），其他欄位不能改；刪除、修改只有教務組
+    function onlyAppendsLog() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['log'])
+          && request.resource.data.log.size() > resource.data.log.size()
+          && request.resource.data.log.hasAll(resource.data.log);
+    }
     match /lp_students/{sid} {
-      allow read, write: if isTeacher();
+      allow read: if isTeacher();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isTeacher() && onlyAppendsLog());
     }
     match /lp_meta/{docId} {
       allow read: if isTeacher();
@@ -39,8 +47,8 @@ service cloud.firestore {
     match /lp_pub/{token} {
       allow get: if true;
       allow list: if false;
-      allow create, update: if isTeacher();
-      allow delete: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isTeacher() && onlyAppendsLog());
     }
     // 其他路徑一律拒絕
   }

@@ -215,7 +215,7 @@ function addView(){
   h += `<div class="sticky">${warn}${S.msg?`<div class="notice ${S.msg.k}">${S.msg.t}</div>`:""}
     <button class="btn pri big" data-act="submit" ${(!S.sel.size||!S.who||!S.pts)?"disabled":""}>${!S.who?"請先在右上角選擇你的名字":!S.sel.size?"請選擇學生":`送出：${names.length} 位學生 ${S.pts>0?"+":""}${S.pts}`}</button></div>`;
   if (S.recent.length){
-    h += `<h2>剛剛的紀錄 <small>點錯可以撤銷</small></h2><table class="list"><tbody>${S.recent.map((x,i) => `<tr><td>${esc(S.students[x.sid]?.name||x.sid)}</td><td>${esc(SHORT(x.e.r))}</td><td class="num">${fmtP(x.e.p)}</td><td class="hint">${fmtTs(x.e.ts)}</td><td><button class="btn warn" data-act="undo" data-i="${i}">撤銷</button></td></tr>`).join("")}</tbody></table>`;
+    h += `<h2>剛剛的紀錄 <small>${S.isAdmin ? "點錯可以撤銷" : "送出後無法自行刪除，如需更正請洽教務組"}</small></h2><table class="list"><tbody>${S.recent.map((x,i) => `<tr><td>${esc(S.students[x.sid]?.name||x.sid)}</td><td>${esc(SHORT(x.e.r))}</td><td class="num">${fmtP(x.e.p)}</td><td class="hint">${fmtTs(x.e.ts)}</td>${S.isAdmin ? `<td><button class="btn warn" data-act="undo" data-i="${i}">撤銷</button></td>` : ""}</tr>`).join("")}</tbody></table>`;
   }
   return h;
 }
@@ -463,12 +463,13 @@ document.addEventListener("click", async e => {
         if (!reason){ S.msg = {k:"err", t:"請輸入原因"}; render(); return; }
         const pts = Number($("#ptsIn")?.value ?? S.pts);
         if (!pts){ S.msg = {k:"err", t:"分數不能是 0"}; render(); return; }
+        if (!S.isAdmin && !confirm(`確定送出？\n${[...S.sel].map(s => S.students[s]?.name).join("、")}　${pts>0?"+":""}${pts}（${SHORT(reason)}）\n\n送出後無法自行刪除，如需更正請洽教務組。`)) return;
         btn.disabled = true;
         const made = await addEntries([...S.sel], {ts: nowISO(), r: reason, p: pts, t: S.who});
         S.recent = [...made, ...S.recent].slice(0, 30);
         S.msg = {k:"ok", t:`已送出：${made.map(x => S.students[x.sid]?.name).join("、")} ${pts>0?"+":""}${pts}（${SHORT(reason)}）`};
         S.sel.clear(); S.other = ""; render(); break; }
-      case "undo": { const x = S.recent[+btn.dataset.i]; await removeEntry(x.sid, x.e); S.recent.splice(+btn.dataset.i,1); S.msg = {k:"ok", t:`已撤銷 ${S.students[x.sid]?.name} 的 ${x.e.p>0?"+":""}${x.e.p}`}; render(); break; }
+      case "undo": { if (!S.isAdmin) return; const x = S.recent[+btn.dataset.i]; await removeEntry(x.sid, x.e); S.recent.splice(+btn.dataset.i,1); S.msg = {k:"ok", t:`已撤銷 ${S.students[x.sid]?.name} 的 ${x.e.p>0?"+":""}${x.e.p}`}; render(); break; }
       case "del": { const st = S.students[S.viewSid]; const en = st.log.find(x => x.id===btn.dataset.id);
         if (en && confirm(`確定刪除 ${st.name} 這筆紀錄？\n${fmtTs(en.ts)} ${en.r} ${en.p}`)) await removeEntry(st.sid, en); break; }
       case "doimport": btn.disabled = true; await doImport(); render(); break;
