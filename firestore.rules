@@ -50,6 +50,13 @@ service cloud.firestore {
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || (isTeacher() && onlyAppendsLog());
     }
+    // ── 審卷助手：設定（含 Gemini 金鑰）與審卷紀錄，只有教務組能讀寫
+    match /jw_private/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /jw_reviews/{docId} {
+      allow read, write: if isAdmin();
+    }
     // 其他路徑一律拒絕
   }
 }

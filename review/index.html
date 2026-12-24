@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>審卷助手｜鳥嶼國小教務組</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="icon" href="../icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="theme-color" content="#1f5f8b">
+<style>
+:root{--bg:#f6f4ef;--paper:#fff;--ink:#1f2328;--muted:#5d6670;--soft:#e6e2d8;--accent:#1f5f8b;--accent-soft:#e3edf5;
+  --must:#c0392b;--must-soft:#fbe3e1;--sug:#b86e00;--sug-soft:#fdecd8;--tip:#2f6b8a;--tip-soft:#e3eef5;--ok:#2f6b2a;--ok-soft:#e8f3e6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;font-size:15px;line-height:1.6}
+a{color:var(--accent)}
+.wrap{max-width:1180px;margin:0 auto;padding:16px 14px 60px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+header h1{font-size:21px;margin:0}
+header .back{font-size:14px;text-decoration:none}
+header .sp{flex:1}
+.tabs{display:flex;gap:6px;margin:6px 0 14px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--soft);background:var(--paper);border-radius:20px;padding:6px 16px;font:inherit;cursor:pointer}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.panel{background:var(--paper);border:1px solid var(--soft);border-radius:12px;padding:16px;margin-bottom:14px}
+.panel h2{font-size:17px;margin:0 0 10px}
+.panel h3{font-size:15.5px;margin:14px 0 8px}
+label.f{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid #cfd6dc;border-radius:8px;background:#fff}
+textarea{min-height:90px;resize:vertical}
+.row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:10px}
+.btn{border:none;background:var(--accent);color:#fff;border-radius:9px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{background:var(--paper);color:var(--accent);border:1px solid #b9c9d6;font-weight:400}
+.btn.small{padding:5px 10px;font-size:13.5px}
+.btn.danger{background:var(--paper);color:var(--must);border:1px solid #e3b5b0;font-weight:400}
+.btn.big{font-size:17px;padding:12px 22px;width:100%}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.msg{padding:10px 12px;border-radius:9px;margin:10px 0}
+.msg.err{background:var(--must-soft);color:var(--must)}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}
+.msg.info{background:var(--accent-soft);color:var(--accent)}
+.login{max-width:380px;margin:60px auto}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.thumb{width:132px;border:1px solid var(--soft);border-radius:10px;overflow:hidden;background:#fafafa}
+.thumb img{display:block;width:100%;height:170px;object-fit:contain;background:#eee}
+.thumb .bar{display:flex;flex-wrap:wrap;gap:4px;padding:5px;justify-content:center}
+.thumb .bar button{border:1px solid #d7dde2;background:#fff;border-radius:6px;font-size:12.5px;padding:2px 6px;cursor:pointer}
+.thumb .k{font-size:12.5px;text-align:center;padding:3px 0;font-weight:700}
+.thumb.ans .k{background:var(--ok-soft);color:var(--ok)}
+.thumb.paper .k{background:var(--accent-soft);color:var(--accent)}
+.pick{display:flex;gap:8px;flex-wrap:wrap}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #cfe1ee;border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-4px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* 結果 */
+.verdict{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.vbadge{font-weight:700;font-size:17px;padding:6px 14px;border-radius:20px}
+.v-ok{background:var(--ok-soft);color:var(--ok)}
+.v-mid{background:var(--sug-soft);color:var(--sug)}
+.v-bad{background:var(--must-soft);color:var(--must)}
+.counts span{display:inline-block;margin-right:10px;font-size:14px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:900px){.res{grid-template-columns:minmax(0,1fr)}}
+.pages{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}
+@media (max-width:900px){.pages{position:static;max-height:none}}
+.pg{position:relative;margin-bottom:12px;border:1px solid var(--soft);border-radius:8px;overflow:hidden}
+.pg img{display:block;width:100%}
+.pg .lab{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:1px 8px;border-radius:10px}
+.box{position:absolute;border:2.5px solid var(--must);border-radius:4px;background:rgba(192,57,43,.08);cursor:pointer}
+.box.建議{border-color:var(--sug);background:rgba(184,110,0,.08)}
+.box.提醒{border-color:var(--tip);background:rgba(47,107,138,.08)}
+.box.done{opacity:.25}
+.box b{position:absolute;left:-2px;top:-20px;background:var(--must);color:#fff;font-size:12px;line-height:18px;min-width:20px;text-align:center;border-radius:9px;padding:0 5px}
+.box.建議 b{background:var(--sug)} .box.提醒 b{background:var(--tip)}
+.box.flash{animation:fl 1.2s ease 2}
+@keyframes fl{50%{background:rgba(255,220,0,.45)}}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{border:1px solid var(--soft);background:#fff;border-radius:16px;padding:3px 12px;font-size:13.5px;cursor:pointer}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.issue{border:1px solid var(--soft);border-left:5px solid var(--must);border-radius:9px;padding:10px 12px;margin-bottom:10px;background:#fff}
+.issue.建議{border-left-color:var(--sug)} .issue.提醒{border-left-color:var(--tip)}
+.issue.done{opacity:.55}
+.issue.flash{box-shadow:0 0 0 3px #ffd84d}
+.issue .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.num{background:var(--must);color:#fff;border-radius:10px;font-size:12.5px;min-width:24px;text-align:center;padding:0 6px;font-weight:700}
+.issue.建議 .num{background:var(--sug)} .issue.提醒 .num{background:var(--tip)}
+.sev{font-size:12.5px;font-weight:700;color:var(--must)} .issue.建議 .sev{color:var(--sug)} .issue.提醒 .sev{color:var(--tip)}
+.cat{font-size:12px;background:#eef0f2;border-radius:8px;padding:0 7px}
+.q{font-weight:700}
+.issue .lbl{font-size:12.5px;color:var(--muted);margin-top:4px}
+.rw{background:#f6f8fa;border:1px dashed #cdd5dc;border-radius:7px;padding:6px 9px;white-space:pre-wrap;margin-top:2px}
+.issue .ft{display:flex;gap:10px;align-items:center;margin-top:6px;font-size:13px}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th,table.t td{border:1px solid var(--soft);padding:5px 7px;text-align:left;vertical-align:top}
+table.t th{background:#f3f1ec;font-weight:700}
+.bars{display:grid;grid-template-columns:70px 1fr 48px;gap:4px 8px;align-items:center;font-size:13.5px}
+.bar{height:14px;background:#eef0f2;border-radius:7px;overflow:hidden;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--must)}
+ul.plain{margin:4px 0;padding-left:20px}
+.hist{border-top:1px solid var(--soft);padding:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hist:first-child{border-top:none}
+.hist .t1{font-weight:700}
+.hist .sp{flex:1}
+.key{display:flex;gap:6px}
+.key input{flex:1}
+.note{font-size:13px;color:var(--muted);line-height:1.7}
+.note ol{padding-left:20px;margin:6px 0}
+@media print{
+  header,.tabs,.noprint,.filters,.issue .ft input,.pages{display:none!important}
+  body{background:#fff}.panel{border:none;padding:0}.res{display:block}
+  .issue{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="back" href="../">← 教務組首頁</a>
+    <h1>審卷助手</h1>
+    <span class="sp"></span>
+    <span id="who" class="small muted"></span>
+  </header>
+  <div id="app"><div class="panel"><span class="spin"></span>載入中…</div></div>
+</div>
+
+<script type="module">
+/* ================== 設定 ================== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAEkxli5TVmOsRbiEskRhz_-sHYOXYNVPE",
+  authDomain: "textbook-cf439.firebaseapp.com",
+  projectId: "textbook-cf439",
+  storageBucket: "textbook-cf439.firebasestorage.app",
+  messagingSenderId: "386837296808",
+  appId: "1:386837296808:web:a7cdcf7687c0ff4342349d"
+};
+const ADMIN_EMAIL = "jiaowu@textbook-cf439.web.app";   // 只有教務組後台帳號能用
+const GEMINI = "https://generativelanguage.googleapis.com/v1beta";
+const SUBJECTS = ["國語","數學","英語","自然","社會","生活","閩南語","健康與體育","藝術","綜合","其他"];
+const VERSIONS = ["康軒","南一","翰林","自編","其他"];
+const KINDS = ["期中評量","期末評量","平時測驗","學習單"];
+const DEFAULT_CFG = { geminiKey:"", model:"", customRules:"", target:{easy:30, medium:50, hard:20} };
+const SEVS = ["必改","建議","提醒"];
+
+/* ================== 工具 ================== */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const nowISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const fmtTs = ts => { const [d,t] = ts.split("T"); const [y,m,dd] = d.split("-"); return `${+y-1911}/${+m}/${+dd} ${t.slice(0,5)}`; };
+const CN = ["","一","二","三","四","五","六"];
+const stageOf = g => g<=2 ? "第一學習階段（1-2年級）" : g<=4 ? "第二學習階段（3-4年級）" : "第三學習階段（5-6年級）";
+
+/* ================== 狀態 ================== */
+const S = {
+  ready:false, admin:false, otherUser:"", cfg: structuredClone(DEFAULT_CFG), cfgLoaded:false,
+  tab:"new", form:{grade:3, subject:"國語", version:"康軒", kind:"期末評量", scope:"", teacher:"", minutes:40, note:""},
+  pages:[],              // {url, w, h, kind:"試卷"|"答案"}
+  busy:false, err:"", progress:"",
+  cur:null,              // 目前顯示的審卷 {id, meta, result, done:{}, pages?}
+  filter:"全部", hist:[], histLoaded:false, models:[], msg:null
+};
+let fb;
+
+/* ================== Firebase ================== */
+async function init(){
+  const V = "11.6.1";
+  const [appM, fsM, auM] = await Promise.all([
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`),
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`)
+  ]);
+  const app = appM.initializeApp(FIREBASE_CONFIG);
+  fb = { ...fsM, ...auM, db: fsM.getFirestore(app), auth: auM.getAuth(app) };
+  auM.onAuthStateChanged(fb.auth, async u => {
+    const email = u?.email || "";
+    S.admin = email===ADMIN_EMAIL; S.otherUser = (u && !S.admin) ? (email || "訪客") : ""; S.ready = true;
+    $("#who").innerHTML = S.admin ? `教務組已登入　<button class="btn ghost small" id="logout">登出</button>` : "";
+    if (S.admin){
+      try{
+        const snap = await fsM.getDoc(fsM.doc(fb.db,"jw_private","review"));
+        S.cfg = {...structuredClone(DEFAULT_CFG), ...(snap.exists()?snap.data():{})};
+        S.cfg.target = {...DEFAULT_CFG.target, ...(S.cfg.target||{})};
+      }catch(e){ S.err = "讀取設定失敗：" + e.message + "（請確認 Firestore 規則已更新）"; }
+      S.cfgLoaded = true;
+      if (!S.cfg.geminiKey) S.tab = "settings";
+    }
+    render();
+  });
+}
+async function saveCfg(){ await fb.setDoc(fb.doc(fb.db,"jw_private","review"), S.cfg); }
+async function loadHist(){
+  const qs = await fb.getDocs(fb.query(fb.collection(fb.db,"jw_reviews"), fb.orderBy("ts","desc"), fb.limit(200)));
+  S.hist = qs.docs.map(d => ({id:d.id, ...d.data()})); S.histLoaded = true;
+}
+
+/* ================== 圖片處理 ================== */
+const MAXSIDE = 1800;
+function canvasToPage(cv, kind){ return {url: cv.toDataURL("image/jpeg", .85), w: cv.width, h: cv.height, kind}; }
+function fitCanvas(src, w, h){
+  const k = Math.min(1, MAXSIDE / Math.max(w,h));
+  const cv = document.createElement("canvas"); cv.width = Math.round(w*k); cv.height = Math.round(h*k);
+  const g = cv.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,cv.width,cv.height); g.drawImage(src,0,0,cv.width,cv.height);
+  return cv;
+}
+async function imageFileToPage(file, kind){
+  let bmp;
+  try{ bmp = await createImageBitmap(file, {imageOrientation:"from-image"}); }
+  catch(_){
+    bmp = await new Promise((ok,no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error("無法讀取這張圖片（若是 HEIC 格式，請改用 JPG 或直接用拍照按鈕）")); im.src = URL.createObjectURL(file); });
+  }
+  return canvasToPage(fitCanvas(bmp, bmp.width, bmp.height), kind);
+}
+let pdfjs;
+async function pdfToPages(file, kind){
+  if (!pdfjs){
+    await new Promise((ok,no) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"; s.onload = ok; s.onerror = () => no(new Error("無法載入 PDF 工具")); document.head.appendChild(s); });
+    pdfjs = window.pdfjsLib; pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+  const doc = await pdfjs.getDocument({data: await file.arrayBuffer()}).promise;
+  const out = [];
+  for (let i=1; i<=doc.numPages; i++){
+    const p = await doc.getPage(i); const v0 = p.getViewport({scale:1});
+    const v = p.getViewport({scale: MAXSIDE / Math.max(v0.width, v0.height)});
+    const cv = document.createElement("canvas"); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+    const g = cv.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,cv.width,cv.height);
+    await p.render({canvasContext:g, viewport:v}).promise;
+    out.push(canvasToPage(cv, kind));
+  }
+  return out;
+}
+async function rotatePage(pg){
+  const im = await new Promise(ok => { const x = new Image(); x.onload = () => ok(x); x.src = pg.url; });
+  const cv = document.createElement("canvas"); cv.width = im.height; cv.height = im.width;
+  const g = cv.getContext("2d"); g.translate(cv.width, 0); g.rotate(Math.PI/2); g.drawImage(im, 0, 0);
+  return canvasToPage(cv, pg.kind);
+}
+
+/* ================== 審題原則（給 AI 的說明） ================== */
+function systemPrompt(){
+  const t = S.cfg.target;
+  return `你是臺灣公立國民小學資深的命題審查委員，熟悉十二年國民基本教育課程綱要（108 課綱）各領域的學習重點（學習表現、學習內容），以及國小紙筆評量命題與審題的一般原則。教務組會給你一份國小試卷的照片（可能有多頁，也可能附答案卷），請你審卷並指出需要修改的地方。所有文字請用臺灣慣用的繁體中文。
+
+【審查依據一：108 課綱學習重點】
+- 依試卷的年級判斷學習階段：1-2 年級為第一學習階段、3-4 年級為第二學習階段、5-6 年級為第三學習階段。
+- 判斷題目是否符合該年級／學習階段的學習表現與學習內容，是否超出評量範圍或超前（例如用到後面年級才教的概念、字詞或算法）。
+- 國語文：學習表現含聆聽、口語表達、標音符號與運用、識字與寫字、閱讀、寫作；學習內容含標音符號（Aa）、字詞（Ab）、句段（Ac）、篇章（Ad）、各類文本（Ba 記敘、Bb 抒情、Bc 說明、Bd 議論、Be 應用）、文化內涵（Ca、Cb、Cc）。識字量參考：第一學習階段認識常用字約 1,000 字、使用約 700 字；第二學習階段約 1,800／1,200 字；第三學習階段約 2,700／2,200 字。低年級題目文字應加注音。閱讀理解題宜涵蓋不同層次（直接提取、推論、詮釋整合、比較評估）。
+- 數學：學習內容以年級編碼，國小主要為 N（數與量）、S（空間與形狀）、R（關係）、D（資料與不確定性），例如 N-4-3。檢查數字大小、運算方式、單位是否符合該年級學到的範圍；應用題情境要合理、資料要足夠且不多餘、答案要能整除或依題意合理。
+- 英語文：國小從第二學習階段（3 年級）開始，重點在字母、發音、基本字詞與句型；國小階段基本字詞約 300 字（其中約 180 字要求能拼寫）。不宜出現超出課本與課綱的字彙、句型或文法術語；聽力題需附聽力稿。
+- 自然科學：第二、三學習階段；概念須正確，重視探究與實作、觀察與推理，避免只考背誦冷僻名詞。
+- 社會：第二、三學習階段；資料、地名、數據、時事要正確且不過時，圖表要清楚；避免只考零碎記憶。
+- 生活課程（1-2 年級）：統整性，重視生活經驗與觀察，文字要淺白並加注音。
+- 若要寫出學習內容代碼，只寫你有把握的；沒把握就只描述內容，不要編造代碼。
+- 本校是澎湖縣離島小校，學生人數少、生活經驗以海島為主，題目情境若需要城市或特定生活經驗才能作答，請提醒。
+
+【審查依據二：命題與審題原則】
+整體：
+1. 題目在評量範圍內，各單元比例與教學時數大致相符。
+2. 難易度分布：以配分計，學校預設目標為 易 ${t.easy}%、中 ${t.medium}%、難 ${t.hard}%，偏離太多要提醒。
+3. 認知層次多元（記憶、理解、應用、分析以上），不要全是記憶題。
+4. 題量與作答時間相符（低年級還要考慮讀題速度）。
+5. 配分合理、總分正確（通常 100 分），各大題配分標示清楚、加總正確。
+6. 題型多元，大題說明清楚（作答方式、是否可複選、配分）。
+7. 題目之間不能互相提示答案，同一概念不要重複考。
+8. 版面清楚：字體大小適齡、題號連續、作答空間足夠、圖表清晰且黑白列印看得清楚、同一題不要跨頁。
+9. 文字正確：錯別字、標點、語病、注音、英文拼字／大小寫／文法。
+10. 公平與適當：避免性別、族群、職業、地區、身心障礙等刻板印象；避免特定品牌或商業內容；避免負面或不適合兒童的情境；不要出現真實學生姓名。
+選擇題：題幹完整明確、單獨可讀；只有一個最佳答案；選項同質、長度相近、依邏輯（數字大小、時間）排列；避免「以上皆是／以上皆非」；盡量用正向敘述，必須用否定時「不」「錯誤」等字要加粗或加底線；避免文法、字詞重複等答題線索；正確答案位置分布平均。
+是非題：一題只考一個概念；避免「一定、絕對、所有、從不」等絕對詞與雙重否定；對錯題數大致平衡。
+填充題：空格放在關鍵概念，不要挖太多空；答案唯一或明確列出可接受答案；空格長度不暗示答案。
+配合題：左右兩欄同質，選項數多於題數或說明可重複使用，題目與選項依序排列在同一頁。
+簡答、計算、問答、寫作：題意明確、答案範圍清楚，有評分標準（計算題的列式與答案配分、作文的評分規準）。
+答案：逐題自己作答一次，檢查答案是否唯一、是否正確；若有附答案卷，逐題對照答案卷，指出答案錯誤或有爭議的題目。
+
+【學校自訂原則】
+${S.cfg.customRules?.trim() || "（無）"}
+
+【輸出規則】
+- 只輸出一個 JSON 物件，不要有其他文字或 markdown。
+- 先判斷照片是否清楚可讀；看不清楚的部分寫在 unreadable，不要猜測內容。
+- 問題分三級：「必改」＝內容錯誤、答案錯誤或有爭議、超出範圍或課綱、題意會讓學生誤解、配分總分錯；「建議」＝能明顯提升品質的修改（選項設計、難度、用語、版面）；「提醒」＝小問題或可斟酌之處。
+- 每個問題都要具體：引用原題的文字，說明問題在哪裡，給出修改建議，能改寫的就在 rewrite 給一個改寫範例。不要吹毛求疵，同類的小問題請合併成一條。問題最多 40 條，依試卷順序排列。
+- 每個問題用 page 標示在第幾張照片（從 1 開始，依我給的順序，含答案卷），並用 box_2d 框出照片上的位置：[ymin, xmin, ymax, xmax]，數值為 0～1000 的相對座標。整份試卷層級的問題（例如難度分布）沒有特定位置，page 與 box_2d 設為 null。
+- 難易度與認知層次以「配分」計算百分比，加總約為 100。
+
+JSON 格式：
+{
+  "unreadable": "看不清楚的地方，沒有就空字串",
+  "verdict": "可直接使用" 或 "小幅修改後使用" 或 "需大幅修改",
+  "summary": "整體評語，3～5 句",
+  "strengths": ["優點", "..."],
+  "stats": {
+    "total_points": 100, "question_count": 30, "est_minutes": 35,
+    "sections": [{"name":"一、選擇題","type":"選擇","count":10,"points":20}],
+    "difficulty": {"easy":30, "medium":50, "hard":20},
+    "cognitive": {"記憶":30, "理解":40, "應用":20, "分析以上":10}
+  },
+  "alignment": [{"items":"一、1～5","topic":"評量的內容","code":"有把握才填，否則空字串","in_scope":true,"note":"超出範圍或其他說明"}],
+  "issues": [{"page":1, "box_2d":[120,60,210,940], "q":"一、3", "severity":"必改", "category":"答案唯一", "problem":"問題說明（引用原題）", "suggestion":"修改建議", "rewrite":"改寫範例，沒有就空字串"}],
+  "answer_check": [{"q":"二、4", "key":"答案卷的答案", "mine":"你算出的答案", "ok":false, "note":"說明"}]
+}
+category 請從這些選一個：正確性、範圍與課綱、題意清楚、選項設計、答案、難度與鑑別、配分與題量、版面、文字與標點、適齡用語、公平與適當、其他。
+answer_check 只列出有問題或有爭議的題目；沒有附答案卷時，列出你認為答案可能有爭議的題目。`;
+}
+function userPrompt(){
+  const f = S.form;
+  const nP = S.pages.filter(p => p.kind==="試卷").length, nA = S.pages.length - nP;
+  return `請審查這份試卷。
+年級：${f.grade} 年級（${stageOf(f.grade)}）
+科目：${f.subject}
+教科書版本：${f.version}
+評量類型：${f.kind}
+評量範圍：${f.scope || "（未填，請從題目推斷，並提醒命題老師在卷首註明）"}
+作答時間：${f.minutes} 分鐘
+命題老師補充：${f.note || "（無）"}
+照片：共 ${S.pages.length} 張，其中試卷 ${nP} 張${nA ? `、答案卷 ${nA} 張` : "，沒有附答案卷"}。`;
+}
+
+/* ================== 呼叫 Gemini ================== */
+async function listModels(key){
+  const r = await fetch(`${GEMINI}/models?pageSize=200`, {headers:{"x-goog-api-key":key}});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || `HTTP ${r.status}`);
+  return (j.models||[]).filter(m => (m.supportedGenerationMethods||[]).includes("generateContent") && /gemini/i.test(m.name) && !/embedding|image|tts|audio|live|robotics|computer/i.test(m.name))
+    .map(m => ({name:m.name, label:m.displayName || m.name.replace("models/","")}));
+}
+function pickDefaultModel(list){
+  const score = n => { const v = parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0);
+    return v*10 + (/flash/.test(n)?3:0) + (/lite/.test(n)?-2:0) + (/preview|exp/.test(n)?-1:0) + (/latest/.test(n)?-0.5:0); };
+  return [...list].sort((a,b) => score(b.name)-score(a.name))[0]?.name || "";
+}
+function parseJSON(txt){
+  let s = txt.trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
+  try{ return JSON.parse(s); }catch(_){}
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a>=0 && b>a) return JSON.parse(s.slice(a,b+1));
+  throw new Error("AI 回傳的格式無法解析");
+}
+async function runReview(){
+  const parts = [{text: userPrompt()}];
+  S.pages.forEach((p,i) => {
+    parts.push({text:`第 ${i+1} 張照片（${p.kind}）：`});
+    parts.push({inline_data:{mime_type:"image/jpeg", data:p.url.split(",")[1]}});
+  });
+  const body = { systemInstruction:{parts:[{text:systemPrompt()}]}, contents:[{role:"user", parts}],
+    generationConfig:{responseMimeType:"application/json", temperature:0.2, maxOutputTokens:32768} };
+  const r = await fetch(`${GEMINI}/${S.cfg.model}:generateContent`, {method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":S.cfg.geminiKey}, body:JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok){
+    const m = j.error?.message || `HTTP ${r.status}`;
+    if (r.status===429) throw new Error("已達 Gemini 免費額度上限，請稍等一分鐘再試，或到設定換一個模型。（" + m + "）");
+    if (r.status===400 && /key/i.test(m)) throw new Error("API 金鑰無效，請到「設定」重新貼上。");
+    throw new Error(m);
+  }
+  const c = j.candidates?.[0];
+  if (!c) throw new Error("AI 沒有回應" + (j.promptFeedback?.blockReason ? `（${j.promptFeedback.blockReason}）` : ""));
+  const txt = (c.content?.parts||[]).filter(p => !p.thought && p.text).map(p => p.text).join("");
+  if (!txt) throw new Error(c.finishReason==="MAX_TOKENS" ? "回應太長被截斷，請分成較少頁數再審。" : `AI 沒有產生內容（${c.finishReason||"未知原因"}）`);
+  const res = parseJSON(txt);
+  res.issues = (res.issues||[]).filter(x => x && x.problem).map(x => ({...x, severity: SEVS.includes(x.severity) ? x.severity : "建議"}));
+  return res;
+}
+
+/* ================== 畫面 ================== */
+function render(){
+  const app = $("#app");
+  if (!S.ready){ return; }
+  if (!S.admin){ app.innerHTML = loginHTML(); bindLogin(); return; }
+  app.innerHTML = `<div class="tabs noprint">${[["new","新審卷"],["hist","審卷紀錄"],["settings","設定"]].map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?"on":""}">${l}</button>`).join("")}</div>
+    ${S.err ? `<div class="msg err">${esc(S.err)}</div>` : ""}
+    ${S.tab==="new" ? newHTML() : S.tab==="hist" ? histHTML() : S.tab==="view" ? resultHTML() : settingsHTML()}`;
+  bind();
+}
+function loginHTML(){
+  return `<div class="panel login"><h2>教務組登入</h2>
+    <p class="muted small">審卷助手只給教務組使用。請輸入後台密碼（與課表後台相同）。</p>
+    ${S.otherUser ? `<div class="msg info small">目前登入的是其他帳號，需要改用教務組密碼。</div>` : ""}
+    <input type="password" id="pw" placeholder="後台密碼" autocomplete="current-password">
+    <div id="lmsg"></div>
+    <button class="btn big" id="lbtn" style="margin-top:10px">登入</button></div>`;
+}
+function bindLogin(){
+  const go = async () => {
+    const pw = $("#pw").value; if (!pw) return;
+    $("#lbtn").disabled = true;
+    try{ await fb.signInWithEmailAndPassword(fb.auth, ADMIN_EMAIL, pw); }
+    catch(e){ $("#lmsg").innerHTML = `<div class="msg err">密碼錯誤</div>`; $("#lbtn").disabled = false; }
+  };
+  $("#lbtn").onclick = go; $("#pw").onkeydown = e => { if (e.key==="Enter") go(); };
+}
+const opt = (arr, v) => arr.map(x => `<option ${String(x)===String(v)?"selected":""}>${esc(x)}</option>`).join("");
+function newHTML(){
+  const f = S.form;
+  if (!S.cfg.geminiKey) return `<div class="panel"><div class="msg info">請先到「設定」貼上 Gemini API 金鑰。</div></div>`;
+  return `<div class="panel">
+    <h2>試卷資料</h2>
+    <div class="row">
+      <div><label class="f">年級</label><select id="f-grade">${[1,2,3,4,5,6].map(g => `<option value="${g}" ${g==f.grade?"selected":""}>${CN[g]}年級</option>`).join("")}</select></div>
+      <div><label class="f">科目</label><select id="f-subject">${opt(SUBJECTS,f.subject)}</select></div>
+      <div><label class="f">版本</label><select id="f-version">${opt(VERSIONS,f.version)}</select></div>
+      <div><label class="f">評量類型</label><select id="f-kind">${opt(KINDS,f.kind)}</select></div>
+    </div>
+    <div class="row">
+      <div><label class="f">評量範圍（例：第 1～4 課、第 5～8 單元）</label><input type="text" id="f-scope" value="${esc(f.scope)}"></div>
+      <div><label class="f">命題老師（選填，只存在紀錄裡）</label><input type="text" id="f-teacher" value="${esc(f.teacher)}"></div>
+      <div><label class="f">作答時間（分鐘）</label><input type="number" id="f-minutes" value="${esc(f.minutes)}" min="10" max="120"></div>
+    </div>
+    <label class="f">其他補充（選填，例：本卷含聽力、第三大題為加分題）</label>
+    <input type="text" id="f-note" value="${esc(f.note)}">
+
+    <h3>試卷照片</h3>
+    <div class="pick noprint">
+      <label class="btn">📷 拍照<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
+      <label class="btn ghost">選照片或 PDF<input type="file" id="files" accept="image/*,application/pdf" multiple hidden></label>
+      <label class="btn ghost">＋ 答案卷<input type="file" id="ansfiles" accept="image/*,application/pdf" multiple hidden></label>
+    </div>
+    <p class="note">每頁拍一張、正面拍、整頁入鏡、光線均勻。可以一張一張拍，會依序加進來。照片會縮小後送給 Google Gemini 判讀，不會存進資料庫；試卷上請不要有學生姓名。</p>
+    ${S.progress ? `<div class="msg info"><span class="spin"></span>${esc(S.progress)}</div>` : ""}
+    <div class="thumbs">${S.pages.map((p,i) => `<div class="thumb ${p.kind==="答案"?"ans":"paper"}">
+      <div class="k">第 ${i+1} 張・${p.kind}</div><img src="${p.url}" alt="">
+      <div class="bar"><button data-mv="${i}" data-d="-1">◀</button><button data-mv="${i}" data-d="1">▶</button><button data-rot="${i}">↻</button><button data-kind="${i}">${p.kind==="答案"?"改試卷":"改答案"}</button><button data-del="${i}">✕</button></div></div>`).join("")}</div>
+    ${S.pages.length ? `<p class="small muted">共 ${S.pages.length} 張。方向不對請按 ↻ 轉正；◀ ▶ 調整順序。</p>` : ""}
+    <button class="btn big" id="go" ${S.busy || !S.pages.length ? "disabled" : ""}>${S.busy ? `<span class="spin"></span>AI 審卷中，約需 30 秒～2 分鐘…` : "開始審卷"}</button>
+  </div>`;
+}
+function histHTML(){
+  if (!S.histLoaded){ loadHist().then(render).catch(e => { S.err = "讀取紀錄失敗：" + e.message; render(); }); return `<div class="panel"><span class="spin"></span>讀取中…</div>`; }
+  if (!S.hist.length) return `<div class="panel muted">還沒有審卷紀錄。</div>`;
+  return `<div class="panel"><h2>審卷紀錄</h2>${S.hist.map(h => {
+    const c = cnt(h.result, h.done);
+    return `<div class="hist"><div><div class="t1">${CN[h.meta.grade]}年級 ${esc(h.meta.subject)}　${esc(h.meta.kind)}</div>
+      <div class="small muted">${fmtTs(h.ts)}${h.meta.teacher?`・${esc(h.meta.teacher)}`:""}${h.meta.scope?`・${esc(h.meta.scope)}`:""}・${esc(h.result?.verdict||"")}・必改 ${c.必改} 建議 ${c.建議} 提醒 ${c.提醒}・已處理 ${c.done}/${c.all}</div></div>
+      <span class="sp"></span><button class="btn ghost small" data-open="${h.id}">查看</button><button class="btn danger small" data-hdel="${h.id}">刪除</button></div>`;
+  }).join("")}</div>`;
+}
+function cnt(res, done={}){
+  const o = {必改:0, 建議:0, 提醒:0, done:0, all:0};
+  (res?.issues||[]).forEach((x,i) => { o[x.severity]=(o[x.severity]||0)+1; o.all++; if (done?.[i]) o.done++; });
+  return o;
+}
+function settingsHTML(){
+  const c = S.cfg, t = c.target;
+  return `<div class="panel"><h2>Gemini API 金鑰</h2>
+    <div class="note"><ol>
+      <li>用學校或自己的 Google 帳號開啟 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio 的 API 金鑰頁面 ↗</a>。</li>
+      <li>按「建立 API 金鑰」（Create API key），複製產生的金鑰（AIza 開頭）。</li>
+      <li>貼到下面，按「測試並載入模型」，再按「儲存設定」。</li>
+    </ol>金鑰只存在 Firebase 裡只有教務組帳號讀得到的位置，不會寫進網站程式碼。免費方案有每分鐘與每日次數上限，審一學期的考卷夠用；免費方案送出的內容 Google 可能用來改進模型，所以試卷上不要有學生個資。</div>
+    <label class="f" style="margin-top:10px">API 金鑰</label>
+    <div class="key"><input type="password" id="s-key" value="${esc(c.geminiKey)}" placeholder="AIza…" autocomplete="off"><button class="btn ghost small" id="s-show">顯示</button></div>
+    <div class="row" style="margin-top:10px">
+      <div><label class="f">模型</label><select id="s-model">${S.models.length ? S.models.map(m => `<option value="${esc(m.name)}" ${m.name===c.model?"selected":""}>${esc(m.label)}</option>`).join("") : c.model ? `<option value="${esc(c.model)}">${esc(c.model.replace("models/",""))}</option>` : `<option value="">（請先測試金鑰）</option>`}</select></div>
+      <div style="align-self:end"><button class="btn ghost" id="s-test">測試並載入模型</button></div>
+    </div>
+    <p class="note">建議用最新的 Flash 模型（速度快、免費額度多）；Pro 模型判讀較細，但免費額度少或需要付費。</p>
+  </div>
+  <div class="panel"><h2>難易度目標（依配分）</h2>
+    <div class="row">
+      <div><label class="f">易（%）</label><input type="number" id="s-easy" value="${t.easy}"></div>
+      <div><label class="f">中（%）</label><input type="number" id="s-medium" value="${t.medium}"></div>
+      <div><label class="f">難（%）</label><input type="number" id="s-hard" value="${t.hard}"></div>
+    </div>
+  </div>
+  <div class="panel"><h2>學校自訂審題原則（選填）</h2>
+    <p class="note">AI 會把這些當成額外的審查標準，例如：「低年級全卷加注音」「每份試卷須有素養題至少 20 分」「不使用以上皆是」「卷首註明範圍與作答時間」。</p>
+    <textarea id="s-rules" placeholder="一行一條">${esc(c.customRules)}</textarea>
+  </div>
+  ${S.msg ? `<div class="msg ${S.msg[0]}">${esc(S.msg[1])}</div>` : ""}
+  <button class="btn big" id="s-save">儲存設定</button>`;
+}
+function bars(obj, target){
+  if (!obj) return "";
+  const keys = Object.keys(obj);
+  return `<div class="bars">${keys.map(k => { const v = Math.max(0, Math.min(100, +obj[k]||0)); const tg = target?.[k];
+    return `<span>${esc({easy:"易",medium:"中",hard:"難"}[k]||k)}</span><div class="bar"><i style="width:${v}%"></i>${tg!=null?`<u style="left:${tg}%" title="目標 ${tg}%"></u>`:""}</div><span>${Math.round(v)}%</span>`; }).join("")}</div>
+    ${target ? `<div class="small muted">紅線為學校目標（易 ${target.easy}%、中 ${target.medium}%、難 ${target.hard}%）</div>` : ""}`;
+}
+function resultHTML(){
+  const cur = S.cur, r = cur.result, m = cur.meta, done = cur.done || {};
+  const c = cnt(r, done);
+  const vcls = r.verdict==="可直接使用" ? "v-ok" : r.verdict==="需大幅修改" ? "v-bad" : "v-mid";
+  const st = r.stats || {};
+  const list = (r.issues||[]).map((x,i) => ({...x, i})).filter(x => S.filter==="全部" || (S.filter==="未處理" ? !done[x.i] : x.severity===S.filter));
+  const hasPages = cur.pages?.length;
+  return `<div class="panel">
+    <div class="verdict"><span class="vbadge ${vcls}">${esc(r.verdict||"")}</span>
+      <div><b>${CN[m.grade]}年級 ${esc(m.subject)}　${esc(m.kind)}</b><div class="small muted">${esc(m.version)}${m.scope?`・${esc(m.scope)}`:""}${m.teacher?`・${esc(m.teacher)}老師`:""}・${fmtTs(cur.ts)}</div></div>
+      <span style="flex:1"></span>
+      <div class="noprint" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost small" id="copy">複製審題意見</button><button class="btn ghost small" id="print">列印</button>${S.pages.length?`<button class="btn ghost small" id="again">換照片再審</button>`:""}</div>
+    </div>
+    <div class="counts" style="margin-top:8px"><span style="color:var(--must)">● 必改 ${c.必改}</span><span style="color:var(--sug)">● 建議 ${c.建議}</span><span style="color:var(--tip)">● 提醒 ${c.提醒}</span><span class="muted">已處理 ${c.done}/${c.all}</span></div>
+    <p style="margin:8px 0 0">${esc(r.summary||"")}</p>
+    ${r.unreadable ? `<div class="msg info small">看不清楚：${esc(r.unreadable)}</div>` : ""}
+    ${S.saveMsg ? `<div class="small muted">${esc(S.saveMsg)}</div>` : ""}
+  </div>
+  <div class="res">
+    ${hasPages ? `<div class="pages noprint" id="pages">${cur.pages.map((p,pi) => `<div class="pg" id="pg${pi+1}"><img src="${p.url}" alt=""><span class="lab">第 ${pi+1} 張・${p.kind}</span>${
+      (r.issues||[]).map((x,i) => ({x,i})).filter(({x}) => +x.page===pi+1 && validBox(x.box_2d)).map(({x,i}) => { const [y0,x0,y1,x1] = x.box_2d.map(Number);
+        return `<div class="box ${x.severity} ${done[i]?"done":""}" id="bx${i}" data-goto="${i}" style="top:${y0/10}%;left:${x0/10}%;height:${(y1-y0)/10}%;width:${(x1-x0)/10}%"><b>${i+1}</b></div>`; }).join("")}</div>`).join("")}</div>`
+      : `<div class="panel small muted noprint">紀錄不保存照片，所以這裡不會顯示框選位置；請依題號對照紙本。</div>`}
+    <div>
+      <div class="panel">
+        <h2>需要修改的地方</h2>
+        <div class="filters noprint">${["全部","必改","建議","提醒","未處理"].map(k => `<button class="chip ${S.filter===k?"on":""}" data-f="${k}">${k}</button>`).join("")}</div>
+        ${list.length ? list.map(x => `<div class="issue ${x.severity} ${done[x.i]?"done":""}" id="is${x.i}">
+          <div class="hd"><span class="num">${x.i+1}</span><span class="sev">${esc(x.severity)}</span>${x.q?`<span class="q">${esc(x.q)}</span>`:""}<span class="cat">${esc(x.category||"")}</span>${x.page?`<span class="small muted">第 ${esc(x.page)} 張</span>`:""}</div>
+          <div>${esc(x.problem)}</div>
+          ${x.suggestion?`<div class="lbl">建議</div><div>${esc(x.suggestion)}</div>`:""}
+          ${x.rewrite?`<div class="lbl">改寫範例</div><div class="rw">${esc(x.rewrite)}</div>`:""}
+          <div class="ft noprint"><label><input type="checkbox" data-done="${x.i}" ${done[x.i]?"checked":""}> 已處理</label>${hasPages && validBox(x.box_2d) ? `<button class="btn ghost small" data-show="${x.i}">在照片上看</button>` : ""}</div>
+        </div>`).join("") : `<div class="muted">沒有符合的項目。</div>`}
+      </div>
+      ${(r.answer_check||[]).length ? `<div class="panel"><h2>答案檢核</h2><table class="t"><thead><tr><th>題號</th><th>答案卷</th><th>AI 作答</th><th>說明</th></tr></thead><tbody>${r.answer_check.map(a => `<tr><td>${esc(a.q)}</td><td>${esc(a.key||"—")}</td><td>${esc(a.mine||"")}</td><td>${a.ok===false?"⚠ ":""}${esc(a.note||"")}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      <div class="panel"><h2>試卷結構</h2>
+        <div class="small muted">總分 ${esc(st.total_points ?? "?")}・題數 ${esc(st.question_count ?? "?")}・預估作答 ${esc(st.est_minutes ?? "?")} 分鐘（作答時間 ${esc(m.minutes)} 分鐘）</div>
+        ${(st.sections||[]).length ? `<table class="t" style="margin-top:8px"><thead><tr><th>大題</th><th>題型</th><th>題數</th><th>配分</th></tr></thead><tbody>${st.sections.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td>${esc(s.count)}</td><td>${esc(s.points)}</td></tr>`).join("")}</tbody></table>` : ""}
+        <h3>難易度分布</h3>${bars(st.difficulty, S.cfg.target)}
+        <h3>認知層次</h3>${bars(st.cognitive)}
+      </div>
+      ${(r.alignment||[]).length ? `<div class="panel"><h2>課綱與範圍對應</h2><table class="t"><thead><tr><th>題目</th><th>評量內容</th><th>範圍內</th></tr></thead><tbody>${r.alignment.map(a => `<tr><td>${esc(a.items)}</td><td>${esc(a.topic)}${a.code?` <span class="small muted">${esc(a.code)}</span>`:""}${a.note?`<div class="small" style="color:var(--must)">${esc(a.note)}</div>`:""}</td><td>${a.in_scope===false?"⚠ 否":"是"}</td></tr>`).join("")}</tbody></table><p class="small muted">學習內容代碼由 AI 判斷，僅供參考。</p></div>` : ""}
+      ${(r.strengths||[]).length ? `<div class="panel"><h2>優點</h2><ul class="plain">${r.strengths.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
+      <p class="small muted">以上為 AI 審卷結果，可能看錯字或判斷有誤，請以教務組與命題老師的專業判斷為準。</p>
+    </div>
+  </div>`;
+}
+const validBox = b => Array.isArray(b) && b.length===4 && b.every(v => Number.isFinite(+v)) && +b[2]>+b[0] && +b[3]>+b[1];
+
+function feedbackText(){
+  const {meta:m, result:r, done={}} = S.cur;
+  const L = [`【${CN[m.grade]}年級 ${m.subject} ${m.kind} 審題意見】`];
+  if (m.scope) L.push(`範圍：${m.scope}`);
+  L.push(`整體：${r.verdict}。${r.summary||""}`, "");
+  SEVS.forEach(sv => {
+    const xs = (r.issues||[]).map((x,i) => ({...x,i})).filter(x => x.severity===sv && !done[x.i]);
+    if (!xs.length) return;
+    L.push(`■ ${sv}`);
+    xs.forEach(x => { L.push(`${x.q ? x.q+"：" : ""}${x.problem}`); if (x.suggestion) L.push(`　→ ${x.suggestion}`); if (x.rewrite) L.push(`　改寫：${x.rewrite}`); });
+    L.push("");
+  });
+  const ac = (r.answer_check||[]).filter(a => a.ok===false);
+  if (ac.length){ L.push("■ 答案請再確認"); ac.forEach(a => L.push(`${a.q}：答案卷 ${a.key||"—"}，${a.note||""}`)); }
+  return L.join("\n").trim();
+}
+
+/* ================== 事件 ================== */
+async function addFiles(files, kind){
+  if (!files?.length) return;
+  S.err = "";
+  try{
+    let k = 0;
+    for (const f of files){
+      k++; S.progress = `處理第 ${k}/${files.length} 個檔案…`; render();
+      if (f.type==="application/pdf" || /\.pdf$/i.test(f.name)) S.pages.push(...await pdfToPages(f, kind));
+      else S.pages.push(await imageFileToPage(f, kind));
+    }
+  }catch(e){ S.err = e.message; }
+  S.progress = ""; render();
+}
+function readForm(){
+  const f = S.form; if (!$("#f-grade")) return;
+  f.grade = +$("#f-grade").value; f.subject = $("#f-subject").value; f.version = $("#f-version").value; f.kind = $("#f-kind").value;
+  f.scope = $("#f-scope").value.trim(); f.teacher = $("#f-teacher").value.trim(); f.minutes = +$("#f-minutes").value || 40; f.note = $("#f-note").value.trim();
+}
+function bind(){
+  document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { readForm(); S.tab = b.dataset.tab; S.err = ""; S.msg = null; if (S.tab==="hist") S.histLoaded = false; render(); });
+  const lo = $("#logout"); if (lo) lo.onclick = () => fb.signOut(fb.auth);
+  if (S.tab==="new" && $("#f-grade")){
+    ["grade","subject","version","kind","scope","teacher","minutes","note"].forEach(k => { const el = $("#f-"+k); el.onchange = readForm; });
+    $("#cam").onchange = e => { readForm(); addFiles([...e.target.files], "試卷"); };
+    $("#files").onchange = e => { readForm(); addFiles([...e.target.files], "試卷"); };
+    $("#ansfiles").onchange = e => { readForm(); addFiles([...e.target.files], "答案"); };
+    document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { readForm(); S.pages.splice(+b.dataset.del,1); render(); });
+    document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { readForm(); const p = S.pages[+b.dataset.kind]; p.kind = p.kind==="答案"?"試卷":"答案"; render(); });
+    document.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { readForm(); const i = +b.dataset.mv, j = i + +b.dataset.d; if (j<0||j>=S.pages.length) return; [S.pages[i],S.pages[j]] = [S.pages[j],S.pages[i]]; render(); });
+    document.querySelectorAll("[data-rot]").forEach(b => b.onclick = async () => { readForm(); const i = +b.dataset.rot; S.pages[i] = await rotatePage(S.pages[i]); render(); });
+    const go = $("#go"); if (go) go.onclick = async () => {
+      readForm(); S.busy = true; S.err = ""; render();
+      try{
+        const result = await runReview();
+        const meta = {...S.form};
+        S.cur = {id:null, ts: nowISO(), meta, result, done:{}, pages: S.pages.map(p => ({...p}))};
+        S.filter = "全部"; S.tab = "view"; S.saveMsg = "儲存紀錄中…";
+        render(); window.scrollTo(0,0);
+        try{
+          const ref = await fb.addDoc(fb.collection(fb.db,"jw_reviews"), {ts:S.cur.ts, meta, result, done:{}, model:S.cfg.model, pages:S.pages.length});
+          S.cur.id = ref.id; S.saveMsg = "已存入審卷紀錄（不含照片）。"; S.histLoaded = false;
+        }catch(e){ S.saveMsg = "紀錄儲存失敗：" + e.message; }
+      }catch(e){ S.err = "審卷失敗：" + e.message; }
+      S.busy = false; render();
+    };
+  }
+  if (S.tab==="settings"){
+    $("#s-show").onclick = () => { const k = $("#s-key"); k.type = k.type==="password" ? "text" : "password"; };
+    $("#s-test").onclick = async () => {
+      const key = $("#s-key").value.trim(); if (!key) return;
+      $("#s-test").disabled = true; S.msg = ["info","測試中…"];
+      try{
+        S.models = await listModels(key); S.cfg.geminiKey = key;
+        if (!S.models.some(m => m.name===S.cfg.model)) S.cfg.model = pickDefaultModel(S.models);
+        S.msg = ["ok", `金鑰可以使用，找到 ${S.models.length} 個模型，已選好建議的模型。記得按「儲存設定」。`];
+      }catch(e){ S.msg = ["err", "金鑰無法使用：" + e.message]; }
+      render();
+    };
+    $("#s-save").onclick = async () => {
+      S.cfg.geminiKey = $("#s-key").value.trim(); S.cfg.model = $("#s-model").value; S.cfg.customRules = $("#s-rules").value;
+      S.cfg.target = {easy:+$("#s-easy").value||0, medium:+$("#s-medium").value||0, hard:+$("#s-hard").value||0};
+      if (!S.cfg.model){ S.msg = ["err","請先按「測試並載入模型」。"]; render(); return; }
+      try{ await saveCfg(); S.msg = ["ok","設定已儲存。"]; }catch(e){ S.msg = ["err","儲存失敗：" + e.message + "（請確認 Firestore 規則已更新）"]; }
+      render();
+    };
+  }
+  if (S.tab==="hist"){
+    document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { const h = S.hist.find(x => x.id===b.dataset.open); S.cur = {...h, done:{...(h.done||{})}, pages:null}; S.filter = "全部"; S.saveMsg = ""; S.tab = "view"; render(); window.scrollTo(0,0); });
+    document.querySelectorAll("[data-hdel]").forEach(b => b.onclick = async () => {
+      if (!confirm("確定刪除這筆審卷紀錄？")) return;
+      try{ await fb.deleteDoc(fb.doc(fb.db,"jw_reviews",b.dataset.hdel)); S.hist = S.hist.filter(x => x.id!==b.dataset.hdel); }catch(e){ S.err = e.message; }
+      render();
+    });
+  }
+  if (S.tab==="view"){
+    document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { S.filter = b.dataset.f; render(); });
+    document.querySelectorAll("[data-done]").forEach(cb => cb.onchange = async () => {
+      const i = cb.dataset.done; if (cb.checked) S.cur.done[i] = true; else delete S.cur.done[i];
+      render();
+      if (S.cur.id) try{ await fb.updateDoc(fb.doc(fb.db,"jw_reviews",S.cur.id), {done:S.cur.done}); }catch(e){ console.warn(e); }
+    });
+    const flash = el => { if (!el) return; el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); };
+    document.querySelectorAll("[data-show]").forEach(b => b.onclick = () => { const el = $("#bx"+b.dataset.show); el?.scrollIntoView({behavior:"smooth", block:"center"}); flash(el); });
+    document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => {
+      if (S.filter!=="全部" && !$("#is"+b.dataset.goto)){ S.filter = "全部"; render(); }
+      const el = $("#is"+b.dataset.goto); el?.scrollIntoView({behavior:"smooth", block:"center"}); flash(el); });
+    $("#copy").onclick = async () => { const t = feedbackText(); try{ await navigator.clipboard.writeText(t); $("#copy").textContent = "已複製 ✓"; }catch(_){ prompt("請複製以下內容：", t); } };
+    $("#print").onclick = () => window.print();
+    const ag = $("#again"); if (ag) ag.onclick = () => { S.pages = []; S.tab = "new"; render(); window.scrollTo(0,0); };
+  }
+}
+
+init().catch(e => { $("#app").innerHTML = `<div class="panel msg err">載入失敗：${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>
