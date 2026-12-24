@@ -39,7 +39,7 @@ textarea{min-height:90px;resize:vertical}
 .muted{color:var(--muted)}
 .small{font-size:13px}
 .msg{padding:10px 12px;border-radius:9px;margin:10px 0}
-.msg.err{background:var(--must-soft);color:var(--must)}
+.msg.err{background:var(--must-soft);color:var(--must);white-space:pre-wrap;word-break:break-word}
 .msg.ok{background:var(--ok-soft);color:var(--ok)}
 .msg.info{background:var(--accent-soft);color:var(--accent)}
 .login{max-width:380px;margin:60px auto}
@@ -197,7 +197,7 @@ async function loadHist(){
 }
 
 /* ================== 圖片處理 ================== */
-const MAXSIDE = 1800;
+const MAXSIDE = 1600;
 function canvasToPage(cv, kind){ return {url: cv.toDataURL("image/jpeg", .85), w: cv.width, h: cv.height, kind}; }
 function fitCanvas(src, w, h){
   const k = Math.min(1, MAXSIDE / Math.max(w,h));
@@ -338,29 +338,61 @@ function parseJSON(txt){
   if (a>=0 && b>a) return JSON.parse(s.slice(a,b+1));
   throw new Error("AI 回傳的格式無法解析");
 }
+const FALLBACKS = [/gemini-flash-latest$/, /gemini-[\d.]+-flash$/, /gemini-[\d.]+-flash-lite$/];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function callGemini(model, body){
+  let r;
+  try{ r = await fetch(`${GEMINI}/${model}:generateContent`, {method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":S.cfg.geminiKey}, body:JSON.stringify(body)}); }
+  catch(e){ return {status:0, msg:"網路連線失敗（" + e.message + "）"}; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return {status:r.status, msg: j.error?.message || `HTTP ${r.status}`};
+  const c = j.candidates?.[0];
+  if (!c) return {status:-1, msg:"AI 沒有回應" + (j.promptFeedback?.blockReason ? `（${j.promptFeedback.blockReason}）` : "")};
+  const txt = (c.content?.parts||[]).filter(p => !p.thought && p.text).map(p => p.text).join("");
+  if (!txt) return {status:-1, msg: c.finishReason==="MAX_TOKENS" ? "回應太長被截斷" : `AI 沒有產生內容（${c.finishReason||"未知原因"}）`};
+  try{ return {status:200, res: parseJSON(txt)}; }catch(e){ return {status:-2, msg:"AI 回傳的格式無法解析"}; }
+}
 async function runReview(){
   const parts = [{text: userPrompt()}];
   S.pages.forEach((p,i) => {
     parts.push({text:`第 ${i+1} 張照片（${p.kind}）：`});
     parts.push({inline_data:{mime_type:"image/jpeg", data:p.url.split(",")[1]}});
   });
-  const body = { systemInstruction:{parts:[{text:systemPrompt()}]}, contents:[{role:"user", parts}],
+  const size = parts.reduce((n,p) => n + (p.inline_data?.data.length||0), 0);
+  if (size > 18e6) throw new Error(`照片總量太大（約 ${Math.round(size/1e6)} MB），請分成兩次審，每次少一點頁數。`);
+  const full = { systemInstruction:{parts:[{text:systemPrompt()}]}, contents:[{role:"user", parts}],
     generationConfig:{responseMimeType:"application/json", temperature:0.2, maxOutputTokens:32768} };
-  const r = await fetch(`${GEMINI}/${S.cfg.model}:generateContent`, {method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":S.cfg.geminiKey}, body:JSON.stringify(body)});
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok){
-    const m = j.error?.message || `HTTP ${r.status}`;
-    if (r.status===429) throw new Error("已達 Gemini 免費額度上限，請稍等一分鐘再試，或到設定換一個模型。（" + m + "）");
-    if (r.status===400 && /key/i.test(m)) throw new Error("API 金鑰無效，請到「設定」重新貼上。");
-    throw new Error(m);
+  const lite = { systemInstruction: full.systemInstruction, contents: full.contents, generationConfig:{temperature:0.2} };
+  // 要試的模型：設定的模型優先，失敗時改用其他 Flash 模型
+  if (!S.models.length) try{ S.models = await listModels(S.cfg.geminiKey); }catch(_){}
+  const names = S.models.map(m => m.name);
+  const models = [S.cfg.model];
+  FALLBACKS.forEach(re => names.filter(n => re.test(n)).sort().reverse().forEach(n => { if (!models.includes(n) && models.length < 4) models.push(n); }));
+  const log = [];
+  for (const model of models){
+    const short = model.replace("models/","");
+    for (let attempt = 0; attempt < 3; attempt++){
+      S.progress = `AI 審卷中（${short}${attempt?`，第 ${attempt+1} 次嘗試`:""}）…`; render();
+      const body = attempt===2 ? lite : full;
+      const out = await callGemini(model, body);
+      if (out.status===200){
+        const res = out.res;
+        res.issues = (res.issues||[]).filter(x => x && x.problem).map(x => ({...x, severity: SEVS.includes(x.severity) ? x.severity : "建議"}));
+        res._model = short;
+        return res;
+      }
+      log.push(`${short}：${out.status>0?out.status+" ":""}${out.msg}`);
+      if (out.status===400 && /api key|API_KEY/i.test(out.msg)) throw new Error("API 金鑰無效，請到「設定」重新貼上並按「測試並載入模型」。");
+      if (out.status===400 && /payload|too large|size/i.test(out.msg)) throw new Error("照片總量太大，請分成兩次審。");
+      if (out.status===0) { await sleep(2000); continue; }
+      if (out.status===429 || out.status===404 || out.status===403) break;          // 額度用完／模型不能用 → 換下一個模型
+      if (out.status>=500) { await sleep(3000 * (attempt+1)); continue; }            // 模型忙線 → 等一下重試
+      if (out.status===400) { attempt = 1; continue; }                               // 參數不支援 → 改用簡化設定
+      // 回傳內容有問題 → 再試一次
+    }
   }
-  const c = j.candidates?.[0];
-  if (!c) throw new Error("AI 沒有回應" + (j.promptFeedback?.blockReason ? `（${j.promptFeedback.blockReason}）` : ""));
-  const txt = (c.content?.parts||[]).filter(p => !p.thought && p.text).map(p => p.text).join("");
-  if (!txt) throw new Error(c.finishReason==="MAX_TOKENS" ? "回應太長被截斷，請分成較少頁數再審。" : `AI 沒有產生內容（${c.finishReason||"未知原因"}）`);
-  const res = parseJSON(txt);
-  res.issues = (res.issues||[]).filter(x => x && x.problem).map(x => ({...x, severity: SEVS.includes(x.severity) ? x.severity : "建議"}));
-  return res;
+  const quota = log.some(l => /429|quota|RESOURCE_EXHAUSTED/i.test(l));
+  throw new Error((quota ? "Gemini 免費額度暫時用完了（每分鐘或每天有上限），請過一兩分鐘再試。" : "幾個模型都試過了還是失敗。") + "\n詳細原因：\n" + log.join("\n"));
 }
 
 /* ================== 畫面 ================== */
@@ -417,12 +449,12 @@ function newHTML(){
       <label class="btn ghost">＋ 答案卷<input type="file" id="ansfiles" accept="image/*,application/pdf" multiple hidden></label>
     </div>
     <p class="note">每頁拍一張、正面拍、整頁入鏡、光線均勻。可以一張一張拍，會依序加進來。照片會縮小後送給 Google Gemini 判讀，不會存進資料庫；試卷上請不要有學生姓名。</p>
-    ${S.progress ? `<div class="msg info"><span class="spin"></span>${esc(S.progress)}</div>` : ""}
+    ${S.progress && !S.busy ? `<div class="msg info"><span class="spin"></span>${esc(S.progress)}</div>` : ""}
     <div class="thumbs">${S.pages.map((p,i) => `<div class="thumb ${p.kind==="答案"?"ans":"paper"}">
       <div class="k">第 ${i+1} 張・${p.kind}</div><img src="${p.url}" alt="">
       <div class="bar"><button data-mv="${i}" data-d="-1">◀</button><button data-mv="${i}" data-d="1">▶</button><button data-rot="${i}">↻</button><button data-kind="${i}">${p.kind==="答案"?"改試卷":"改答案"}</button><button data-del="${i}">✕</button></div></div>`).join("")}</div>
     ${S.pages.length ? `<p class="small muted">共 ${S.pages.length} 張。方向不對請按 ↻ 轉正；◀ ▶ 調整順序。</p>` : ""}
-    <button class="btn big" id="go" ${S.busy || !S.pages.length ? "disabled" : ""}>${S.busy ? `<span class="spin"></span>AI 審卷中，約需 30 秒～2 分鐘…` : "開始審卷"}</button>
+    <button class="btn big" id="go" ${S.busy || !S.pages.length ? "disabled" : ""}>${S.busy ? `<span class="spin"></span>${esc(S.progress || "AI 審卷中…")}（約 30 秒～2 分鐘）` : "開始審卷"}</button>
   </div>`;
 }
 function histHTML(){
@@ -588,7 +620,7 @@ function bind(){
           S.cur.id = ref.id; S.saveMsg = "已存入審卷紀錄（不含照片）。"; S.histLoaded = false;
         }catch(e){ S.saveMsg = "紀錄儲存失敗：" + e.message; }
       }catch(e){ S.err = "審卷失敗：" + e.message; }
-      S.busy = false; render();
+      S.busy = false; S.progress = ""; render(); if (S.err) window.scrollTo(0,0);
     };
   }
   if (S.tab==="settings"){
