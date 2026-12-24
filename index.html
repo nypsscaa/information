@@ -14,7 +14,6 @@ h1{font-size:26px;margin:0 0 4px}
 .sub{color:var(--muted);margin:0 0 24px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 a.card{display:block;background:var(--paper);border:1px solid var(--soft);border-radius:12px;padding:18px;color:inherit;text-decoration:none;transition:border-color .15s, box-shadow .15s}
-a.card[hidden]{display:none}
 a.card:hover{border-color:#b9c9d6;box-shadow:0 4px 16px rgba(31,95,139,.10)}
 .icon{width:38px;height:38px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin-bottom:12px}
 .card h2{font-size:17px;margin:0 0 4px}
@@ -102,10 +101,6 @@ footer{margin-top:32px;color:var(--muted);font-size:13px}
       <div class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M19 19v2H6"/></svg></div>
       <h2>教科書選用系統</h2><p>教科書審查紀錄填寫與分配表。</p>
     </a>
-    <a class="card" href="review/" id="reviewCard" hidden>
-      <div class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><circle cx="11" cy="14" r="3"/><path d="M13.2 16.2 16 19"/></svg></div>
-      <h2>審卷助手</h2><p>拍試卷照片，AI 依課綱與命題原則審卷（僅教務組）。</p>
-    </a>
   </div>
 
   <div class="cols">
@@ -181,15 +176,12 @@ render();
 // 讀取後台「公告管理」儲存的最新資料（讀不到就用預設資料）
 try{
   const V = "11.6.1";
-  const [appM, fsM, auM] = await Promise.all([
+  const [appM, fsM] = await Promise.all([
     import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
-    import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`),
-    import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`)
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)
   ]);
   const app = appM.initializeApp(FIREBASE_CONFIG);
   const db = fsM.getFirestore(app);
-  // 審卷助手：只有教務組登入後才顯示
-  auM.onAuthStateChanged(auM.getAuth(app), u => { document.getElementById("reviewCard").hidden = u?.email !== "jiaowu@textbook-cf439.web.app"; });
   const snap = await fsM.getDoc(fsM.doc(db, "tt_meta", "notices"));
   if (snap.exists()){ data = snap.data(); render(); }
 } catch(e){ console.warn("讀取公告失敗，使用預設資料", e); }

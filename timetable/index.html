@@ -1246,7 +1246,7 @@ function render(){
   $("#loginBtn").textContent = S.admin ? "登出後台" : "後台登入";
   const tabs = [["week","全校週課表"],["class","班級課表"],["teacher","個人課表"],["orig","原課表"]];
   if (S.admin) tabs.push(["check","核對節次"],["notice","公告管理"],["settings","設定"]);
-  $("#tabs").innerHTML = tabs.map(([k,n]) => `<button class="${k===S.view?"on":""} ${["check","notice","settings"].includes(k)?"adm":""}" data-tab="${k}">${n}</button>`).join("");
+  $("#tabs").innerHTML = tabs.map(([k,n]) => `<button class="${k===S.view?"on":""} ${["check","notice","settings"].includes(k)?"adm":""}" data-tab="${k}">${n}</button>`).join("") + (S.admin ? `<button class="adm" onclick="location.href='../review/'">審卷助手 ↗</button>` : "");
   const sx = document.querySelector(".scroll")?.scrollLeft || 0;
   $("#main").innerHTML = S.view==="check" ? checkView() : S.view==="settings" ? settingsView() : S.view==="notice" ? noticeView() : timetableView();
   const sc = document.querySelector(".scroll"); if (sc) sc.scrollLeft = sx;
